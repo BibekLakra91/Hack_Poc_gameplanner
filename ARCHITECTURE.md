@@ -4,6 +4,190 @@
 
 This project is a Streamlit-based IPL Final planning demo. The live execution path is deterministic: the UI calls a planner function, the planner runs mock tool functions, and those tools read from in-memory data tables to build the final itinerary and booking summary.
 
+## System Design Summary
+
+The current codebase is a single-process demo application with four main technical layers:
+
+- Presentation layer: Streamlit UI in [streamlit_app.py](/C:/Users/user/Desktop/ECP%20Hackathon/PoC/streamlit_app.py)
+- Orchestration layer: planning workflow in [app/planner.py](/C:/Users/user/Desktop/ECP%20Hackathon/PoC/app/planner.py)
+- Domain logic layer: event, ticket, booking, travel, hotel, and itinerary functions in [app/tools.py](/C:/Users/user/Desktop/ECP%20Hackathon/PoC/app/tools.py)
+- Data layer: in-memory mock datasets in [app/data.py](/C:/Users/user/Desktop/ECP%20Hackathon/PoC/app/data.py)
+
+Important accuracy note:
+
+- There is no live database in the current implementation.
+- "Database" in the current-state diagram refers to mock in-memory Python lists acting as a stand-in for persistent storage.
+- The optional ADK/OpenAI agent layer is configured, but it is not the primary execution engine for the final plan shown in the UI.
+
+## Current-State Technical Block Diagram
+
+```mermaid
+flowchart LR
+    User["User / Demo Operator"]
+    UI["Streamlit UI\nstreamlit_app.py"]
+    Planner["Planner / Orchestration\napp/planner.py"]
+    Tools["Business Logic Tools\napp/tools.py"]
+    MockDB["Mock Data Layer\napp/data.py\nEVENTS_DB / TICKETS_DB / HOTELS_DB / TRAVEL_DB"]
+    AgentMeta["Optional Agent Setup\napp/agents.py"]
+    Output["Rendered Plan\nItinerary, KPIs, Booking JSON, Inventory Tables"]
+
+    User --> UI
+    UI --> Planner
+    Planner --> Tools
+    Tools --> MockDB
+    Planner -. agent availability metadata .-> AgentMeta
+    Tools --> Planner
+    Planner --> UI
+    UI --> Output
+```
+
+## Production-Style System Design Diagram
+
+Use this when you need a technical architecture slide that explicitly shows database and external components.
+
+```mermaid
+flowchart LR
+    User["User"]
+    WebUI["Web UI\nStreamlit or React frontend"]
+    API["Application Layer\nPlanner / Orchestrator API"]
+    Rules["Business Services\nEvent, Ticket, Booking, Travel, Hotel, Experience"]
+    AgentLayer["Optional AI Agent Layer\nGoogle ADK + OpenAI via LiteLLM"]
+    Cache["Cache / Session Store\nRedis"]
+    AppDB["Operational Database\nPostgreSQL / MySQL"]
+    Search["Search / Recommendation Index\nOptional"]
+    External["External Provider APIs\nTicketing, Hotels, Flights, Payments, Maps, Notifications"]
+    Obs["Observability\nLogs, Metrics, Traces"]
+
+    User --> WebUI
+    WebUI --> API
+    API --> Rules
+    API --> AgentLayer
+    API --> Cache
+    Rules --> AppDB
+    Rules --> Search
+    Rules --> External
+    AgentLayer --> Rules
+    API --> Obs
+    Rules --> Obs
+    AgentLayer --> Obs
+```
+
+## Current vs Production Data Layer
+
+### Current demo
+
+- Event inventory: `EVENTS_DB`
+- Ticket inventory: `TICKETS_DB`
+- Hotel options: `HOTELS_DB`
+- Travel routes: `TRAVEL_DB`
+- Booking persistence: not stored persistently, generated as mock response at runtime
+
+### Production version
+
+- `events` table for event master data
+- `ticket_inventory` table for categories, price, inventory, and availability state
+- `hotels` table for hotel metadata, area, amenities, and rate plans
+- `travel_routes` table or provider integration for route inventory and price estimates
+- `bookings` table for booking status, traveler identity, confirmation IDs, and audit timestamps
+- `users` table for customer profile, preferences, and saved trips
+- `payments` table for transaction state if real checkout is added
+
+## Component Responsibilities
+
+### Presentation layer
+
+- Captures request, budget, traveler profile, source city, and customer name
+- Calls `run_demo_orchestration()`
+- Renders KPIs, itinerary text, booking JSON, ticket inventory, and hotel table
+
+### Orchestration layer
+
+- Normalizes profile and tier
+- Executes the planning sequence in a fixed order
+- Combines responses into one final result object for the UI
+
+### Business services
+
+- `find_events()`: identifies the relevant event
+- `check_ticket_options()`: evaluates ticket inventory against budget and traveler profile
+- `book_ticket_mock()`: generates mock confirmation data
+- `suggest_travel()`: selects a suitable route option
+- `suggest_hotels()`: ranks hotel options by profile, distance, and budget
+- `create_experience_plan()`: builds the final itinerary and summary
+
+### Data layer
+
+- Provides static demo data for events, tickets, hotels, and travel
+- Replaces what would normally be a database plus external provider inventory
+
+### Optional AI layer
+
+- Defines Google ADK agents and model wiring
+- Can be used to evolve the demo toward LLM-assisted orchestration
+- Is not currently the source of truth for the final displayed plan
+
+## Detailed Component View
+
+```text
++------------------------+
+| User / Demo Operator   |
++------------------------+
+            |
+            v
++------------------------+
+| Streamlit Frontend     |
+| - form inputs          |
+| - KPI cards            |
+| - itinerary rendering  |
+| - mock data tables     |
++------------------------+
+            |
+            v
++------------------------+
+| Planner / Controller   |
+| run_demo_orchestration |
++------------------------+
+            |
+            v
++------------------------+
+| Domain Service Layer   |
+| - event lookup         |
+| - ticket scoring       |
+| - booking simulation   |
+| - travel suggestion    |
+| - hotel recommendation |
+| - itinerary assembly   |
++------------------------+
+            |
+            v
++------------------------+
+| Data Source Layer      |
+| Current: app/data.py   |
+| Future: SQL database   |
+| + provider APIs        |
++------------------------+
+```
+
+## Recommended System Design Slide Content
+
+For a PPT or architecture review, use these boxes:
+
+1. `Client Layer`
+   User on browser, Streamlit frontend
+2. `Application Layer`
+   Planner/orchestrator, request handling, response aggregation
+3. `Domain Services`
+   Event service, ticket service, booking service, travel service, hotel service, experience service
+4. `AI Layer`
+   Optional ADK agent team, OpenAI model access through LiteLLM
+5. `Data Layer`
+   Current: mock in-memory datasets
+   Future: PostgreSQL or MySQL for events, bookings, hotels, routes, users
+6. `External Integrations`
+   Ticketing API, hotel API, flight API, payment gateway, notification service
+7. `Platform Support`
+   Logging, metrics, tracing, secrets management
+
 ## Architecture Diagram
 
 ```mermaid

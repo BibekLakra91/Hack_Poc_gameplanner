@@ -52,3 +52,4 @@ streamlit run streamlit_app.py
 - The project uses Google ADK agent definitions.
 - Model access is wired through ADK's LiteLLM integration for OpenAI-compatible models.
 - All inventory, booking, hotel, and travel actions are mocked.
+- Technical block diagrams and system design notes are in [ARCHITECTURE.md](/C:/Users/user/Desktop/ECP%20Hackathon/PoC/ARCHITECTURE.md).
